@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SealedChereta — Blockchain Tender Demo</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <div class="brand-row">
+          <h1>SealedChereta</h1>
+          <span class="pill pill-local">Local Hardhat Chain</span>
+        </div>
+        <p class="subtitle">
+          Commit–reveal sealed-bid tender system. No one can read a price before bidding closes or alter it afterwards.
+        </p>
+      </div>
+      <div class="tender-selector">
+        <label for="tenderSelect">Active Tender</label>
+        <div class="row">
+          <select id="tenderSelect"></select>
+          <button id="openCreateTenderBtn" class="btn btn-secondary" type="button">+ New Tender</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="statusBanner" class="banner hidden" role="status"></div>
+
+    <!-- New Tender Modal Panel (collapsible) -->
+    <section id="createTenderPanel" class="card hidden">
+      <div class="card-header">
+        <h2>Create New Tender (TenderFactory)</h2>
+        <button id="closeCreateTenderBtn" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+      <div class="grid-4">
+        <div class="field span-2">
+          <label for="newItem">Tender Item</label>
+          <input id="newItem" type="text" placeholder="e.g. Solar Backup Kits (20 Units)" />
+        </div>
+        <div class="field">
+          <label for="newDeposit">Deposit (ETH)</label>
+          <input id="newDeposit" type="number" step="0.1" min="0.01" value="1.0" />
+        </div>
+        <div class="field">
+          <label for="newDuration">Stage Duration (mins)</label>
+          <input id="newDuration" type="number" min="1" value="60" />
+        </div>
+      </div>
+      <div class="actions">
+        <button id="createTenderBtn" class="btn btn-primary" type="button">Deploy Tender On-Chain</button>
+      </div>
+    </section>
+
+    <!-- Tender Overview & Phase Controls -->
+    <section class="card summary-card">
+      <div class="summary-grid">
+        <div>
+          <span class="label">Item</span>
+          <div id="tenderItem" class="value-lg">Loading…</div>
+          <div class="mono small muted" id="tenderAddress">—</div>
+        </div>
+        <div>
+          <span class="label">Phase</span>
+          <div class="row">
+            <span id="phaseBadge" class="pill pill-bidding">Loading…</span>
+          </div>
+          <div id="phaseMeta" class="small muted mt-4">—</div>
+        </div>
+        <div>
+          <span class="label">Required Deposit</span>
+          <div id="tenderDeposit" class="value-lg">—</div>
+          <div class="small muted">Refunded on valid reveal</div>
+        </div>
+        <div>
+          <span class="label">Counts</span>
+          <div id="tenderCounts" class="value-lg">0 / 0 / 0</div>
+          <div class="small muted">Registered / Sealed / Revealed</div>
+        </div>
+      </div>
+
+      <div class="phase-controls">
+        <div class="small muted">
+          <strong>Organizer Demo Controls:</strong> End the current stage early by advancing the local Hardhat clock.
+        </div>
+        <div class="row">
+          <button id="endBiddingBtn" class="btn btn-secondary btn-sm" type="button">End Bidding Early → Reveal</button>
+          <button id="endRevealBtn" class="btn btn-secondary btn-sm" type="button">End Reveal Early → Finalize</button>
+          <button id="refreshBtn" class="btn btn-ghost btn-sm" type="button">Refresh</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-column workflow -->
+    <div class="grid-2">
+      <!-- Step 1: Register -->
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Register Bidder <span class="badge">FR12</span></h2>
+        </div>
+        <p class="small muted">
+          Simulated Fayda ID check runs on the local server. Your real ID never goes on-chain—only a scrambled,
+          tender-specific <code>personCode</code>.
+        </p>
+
+        <div class="hint-box">
+          <strong>Demo IDs (up to 3 bidders):</strong>
+          <div id="demoIdHints" class="hint-list"></div>
+        </div>
+
+        <div class="field">
+          <label for="regAccount">Select Local Account</label>
+          <select id="regAccount"></select>
+        </div>
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="regId">Demo ID</label>
+            <input id="regId" type="text" value="FAYDA-1001" placeholder="FAYDA-1001" />
+          </div>
+          <div class="field">
+            <label for="regCode">Verification Code</label>
+            <input id="regCode" type="text" value="1111" placeholder="1111" />
+          </div>
+        </div>
+        <button id="registerBtn" class="btn btn-primary" type="button">Verify ID &amp; Register</button>
+      </section>
+
+      <!-- Step 2: Commit Bid -->
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Submit Sealed Bid <span class="badge">FR3–FR4</span></h2>
+        </div>
+        <p class="small muted">
+          Only <code>keccak256(price, secret, bidder, tender)</code> is sent on-chain with the fixed deposit. Secrets
+          are saved in <code>localStorage</code> and can be downloaded as a JSON receipt.
+        </p>
+
+        <div class="field">
+          <label for="commitAccount">Bidder Account</label>
+          <select id="commitAccount"></select>
+        </div>
+        <div class="grid-2-tight">
+          <div class="field">
+            <label for="commitPrice">Bid Price (integer, ETB)</label>
+            <input id="commitPrice" type="number" min="1" step="1" placeholder="e.g. 45000" />
+          </div>
+          <div class="field">
+            <label for="commitDeposit">Deposit Sent (ETH)</label>
+            <input id="commitDeposit" type="text" value="1.0" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="commitSecret">32-byte Secret (auto-generated)</label>
+          <div class="row">
+            <input id="commitSecret" type="text" class="mono small" readonly />
+            <button id="regenSecretBtn" class="btn btn-ghost btn-sm" type="button">New</button>
+          </div>
+        </div>
+        <div class="row">
+          <button id="commitBtn" class="btn btn-primary" type="button">Seal &amp; Submit Bid</button>
+          <button id="downloadReceiptBtn" class="btn btn-secondary" type="button">Download Receipt</button>
+        </div>
+      </section>
+
+      <!-- Step 3: Reveal Bid -->
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Reveal Bid <span class="badge">FR5–FR7</span></h2>
+        </div>
+        <p class="small muted">
+          Reveal your original price and secret during the reveal phase to get your deposit back. Try changing the price
+          or secret to test anti-cheating rejection.
+        </p>
+
+        <div class="field">
+          <label for="revealAccount">Bidder Account</label>
+          <select id="revealAccount"></select>
+        </div>
+        <div class="field">
+          <label for="revealPrice">Revealed Price (ETB)</label>
+          <input id="revealPrice" type="number" min="0" step="1" placeholder="Loaded from saved receipt" />
+        </div>
+        <div class="field">
+          <label for="revealSecret">Secret (bytes32)</label>
+          <input id="revealSecret" type="text" class="mono small" placeholder="0x..." />
+        </div>
+        <div class="row">
+          <button id="revealBtn" class="btn btn-primary" type="button">Reveal Bid &amp; Refund Deposit</button>
+          <label class="btn btn-secondary file-label">
+            Load Receipt
+            <input id="loadReceiptInput" type="file" accept=".json" hidden />
+          </label>
+        </div>
+      </section>
+
+      <!-- Step 4: Winner & Forfeited Deposits -->
+      <section class="card">
+        <div class="card-header">
+          <h2>4. Results &amp; Forfeited Deposits <span class="badge">FR8–FR10</span></h2>
+        </div>
+        <p class="small muted">
+          Lowest valid revealed price wins; ties go to the earlier sealed bid. Deposits from unrevealed bids go to the
+          organizer after reveal ends.
+        </p>
+
+        <div id="resultBox" class="result-box">
+          <div class="muted small">Winner will be displayed here once the reveal phase ends.</div>
+        </div>
+
+        <div class="row mt-12">
+          <button id="checkResultBtn" class="btn btn-primary" type="button">Query Official Result</button>
+          <button id="collectForfeitedBtn" class="btn btn-danger" type="button">Collect Forfeited Deposits</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- FR11 Bidder Inspection Table -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Tender Participants &amp; Bids <span class="badge">FR11</span></h2>
+        <span class="small muted">Publicly auditable directly from the smart contract</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Account</th>
+              <th>Saved Bid Hash</th>
+              <th>Order</th>
+              <th>Status</th>
+              <th>Revealed Price</th>
+            </tr>
+          </thead>
+          <tbody id="biddersTableBody">
+            <tr>
+              <td colspan="7" class="muted center">No bidders registered yet.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Live On-Chain Audit Trail -->
+    <section class="card">
+      <div class="card-header">
+        <h2>On-Chain Audit Trail (Events)</h2>
+        <span class="small muted">Immutable logs emitted by SealedBid.sol</span>
+      </div>
+      <div id="auditLog" class="audit-log">
+        <div class="muted small">No events yet.</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/vendor/ethers.umd.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+
+</html>
